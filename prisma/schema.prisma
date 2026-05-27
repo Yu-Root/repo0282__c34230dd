@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  role      UserRole
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  candidate        Candidate?
+  createdSessions  ExamSession[] @relation("ExamCreator")
+  reviewedApplications Application[] @relation("Reviewer")
+}
+
+enum UserRole {
+  ADMIN
+  AUDITOR
+  CANDIDATE
+}
+
+model ExamSession {
+  id           String       @id @default(uuid())
+  name         String
+  examDate     DateTime
+  capacity     Int
+  description  String?
+  status       SessionStatus @default(DRAFT)
+  createdById  String
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  createdBy     User          @relation("ExamCreator", fields: [createdById], references: [id])
+  applications  Application[]
+  seats         SeatAssignment[]
+  scoreRecords  ScoreRecord[]
+}
+
+enum SessionStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  COMPLETED
+}
+
+model Candidate {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  name        String
+  idCard      String   @unique
+  phone       String
+  email       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id])
+  applications Application[]
+}
+
+model Application {
+  id              String             @id @default(uuid())
+  candidateId     String
+  examSessionId   String
+  status          ApplicationStatus  @default(PENDING)
+  materialUrl     String?
+  paymentMockUrl  String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewComment   String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  candidate     Candidate       @relation(fields: [candidateId], references: [id])
+  examSession   ExamSession     @relation(fields: [examSessionId], references: [id])
+  reviewedBy    User?           @relation("Reviewer", fields: [reviewedById], references: [id])
+  seatAssignment SeatAssignment?
+  admissionTicket AdmissionTicket?
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SeatAssignment {
+  id             String   @id @default(uuid())
+  applicationId  String   @unique
+  examSessionId  String
+  roomNumber     String
+  seatNumber     Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+  examSession ExamSession @relation(fields: [examSessionId], references: [id])
+}
+
+model AdmissionTicket {
+  id             String   @id @default(uuid())
+  applicationId  String   @unique
+  ticketNumber   String   @unique
+  issuedAt       DateTime
+  pdfMockUrl     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+}
+
+model ScoreRecord {
+  id             String   @id @default(uuid())
+  candidateId    String
+  examSessionId  String
+  score          Int
+  published      Boolean  @default(false)
+  publishedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  examSession ExamSession @relation(fields: [examSessionId], references: [id])
+}
